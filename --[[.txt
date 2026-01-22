@@ -1,0 +1,188 @@
+--[[ 
+BLOX FRUITS DISCORD-STYLE HOP HUB
+Author: Demo / Learning
+Purpose: Server Hop + UI + Logic
+]]
+
+---------------- SERVICES ----------------
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local player = Players.LocalPlayer
+local PlaceId = game.PlaceId
+
+---------------- STATE ----------------
+local State = {
+    Moon = false,
+    Boss = false,
+    Island = false,
+}
+
+---------------- SERVER HOP ----------------
+local hopping = false
+
+local function hopServer()
+    if hopping then return end
+    hopping = true
+
+    local servers = HttpService:JSONDecode(
+        game:HttpGet(
+            "https://games.roblox.com/v1/games/"..PlaceId.."/servers/Public?limit=100"
+        )
+    )
+
+    for _,sv in pairs(servers.data) do
+        if sv.playing < sv.maxPlayers then
+            TeleportService:TeleportToPlaceInstance(PlaceId, sv.id)
+            return
+        end
+    end
+
+    hopping = false
+end
+
+---------------- GUI ----------------
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+gui.Name = "BloxFruitsNotifyHub"
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.fromScale(0.6,0.6)
+main.Position = UDim2.fromScale(0.2,0.2)
+main.BackgroundColor3 = Color3.fromRGB(30,30,30)
+main.BorderSizePixel = 0
+
+-- Sidebar
+local sidebar = Instance.new("Frame", main)
+sidebar.Size = UDim2.fromScale(0.25,1)
+sidebar.BackgroundColor3 = Color3.fromRGB(20,20,20)
+sidebar.BorderSizePixel = 0
+
+-- Content
+local content = Instance.new("Frame", main)
+content.Position = UDim2.fromScale(0.25,0)
+content.Size = UDim2.fromScale(0.75,1)
+content.BackgroundColor3 = Color3.fromRGB(35,35,35)
+content.BorderSizePixel = 0
+
+-- Title
+local title = Instance.new("TextLabel", sidebar)
+title.Size = UDim2.fromScale(1,0.1)
+title.Text = "Blox Fruits Notify"
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+title.TextScaled = true
+
+---------------- TAB SYSTEM ----------------
+local tabs = {}
+local currentTab
+
+local function createTab(name, icon, order)
+    local btn = Instance.new("TextButton", sidebar)
+    btn.Size = UDim2.fromScale(1,0.08)
+    btn.Position = UDim2.fromScale(0,0.1 + 0.08 * order)
+    btn.Text = icon.."  "..name
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = Color3.fromRGB(20,20,20)
+    btn.TextScaled = true
+    btn.BorderSizePixel = 0
+
+    local frame = Instance.new("Frame", content)
+    frame.Size = UDim2.fromScale(1,1)
+    frame.Visible = false
+    frame.BackgroundTransparency = 1
+
+    btn.MouseButton1Click:Connect(function()
+        if currentTab then currentTab.Visible = false end
+        frame.Visible = true
+        currentTab = frame
+    end)
+
+    tabs[name] = frame
+    return frame
+end
+
+local MoonTab   = createTab("moons", "🌕", 0)
+local BossTab   = createTab("bosses", "👹", 1)
+local IslandTab = createTab("islands", "🏝️", 2)
+
+MoonTab.Visible = true
+currentTab = MoonTab
+
+---------------- UI ELEMENT CREATOR ----------------
+local function createButton(parent, text, y)
+    local b = Instance.new("TextButton", parent)
+    b.Size = UDim2.fromScale(0.6,0.12)
+    b.Position = UDim2.fromScale(0.2,y)
+    b.Text = text
+    b.TextScaled = true
+    b.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BorderSizePixel = 0
+    return b
+end
+
+---------------- MOON LOGIC ----------------
+local moonBtn = createButton(MoonTab, "Auto Find Full Moon", 0.3)
+
+moonBtn.MouseButton1Click:Connect(function()
+    if State.Moon then return end
+    State.Moon = true
+
+    task.spawn(function()
+        while State.Moon do
+            if Lighting:GetMoonPhase() == Enum.MoonPhase.Full then
+                warn("🌕 FULL MOON FOUND")
+                State.Moon = false
+                break
+            else
+                hopServer()
+                task.wait(8)
+            end
+        end
+    end)
+end)
+
+---------------- BOSS LOGIC ----------------
+local BossName = "Rip Indra"
+local bossBtn = createButton(BossTab, "Auto Find Boss", 0.3)
+
+bossBtn.MouseButton1Click:Connect(function()
+    if State.Boss then return end
+    State.Boss = true
+
+    task.spawn(function()
+        while State.Boss do
+            if workspace:FindFirstChild(BossName) then
+                warn("👹 BOSS FOUND:", BossName)
+                State.Boss = false
+                break
+            else
+                hopServer()
+                task.wait(8)
+            end
+        end
+    end)
+end)
+
+---------------- ISLAND LOGIC (DEMO) ----------------
+local IslandName = "Mirage Island"
+local islandBtn = createButton(IslandTab, "Auto Find Mirage Island", 0.3)
+
+islandBtn.MouseButton1Click:Connect(function()
+    if State.Island then return end
+    State.Island = true
+
+    task.spawn(function()
+        while State.Island do
+            if workspace:FindFirstChild(IslandName) then
+                warn("🏝️ MIRAGE ISLAND FOUND")
+                State.Island = false
+                break
+            else
+                hopServer()
+                task.wait(10)
+            end
+        end
+    end)
+end)
